@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: casamar_automation
+      POSTGRES_USER: casamar
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - casamar-net
+
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgres://casamar:${DB_PASSWORD}@postgres:5432/casamar_automation
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
+      REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN}
+      WAHA_URL: ${WAHA_URL}
+      WAHA_TOKEN: ${WAHA_TOKEN}
+      VISTA_USER: ${VISTA_USER}
+      VISTA_PASS: ${VISTA_PASS}
+      NODE_ENV: production
+    depends_on:
+      - postgres
+    ports:
+      - "3000:3000"
+    networks:
+      - casamar-net
+
+  frontend:
+    build: 
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - casamar-net
+
+volumes:
+  postgres_data:
+
+networks:
+  casamar-net:
+    driver: bridge

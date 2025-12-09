@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  corretor
+}
+
+enum MessageStatus {
+  pending
+  sent
+  delivered
+  read
+  failed
+}
+
+enum AutomationType {
+  manual
+  agendada
+}
+
+enum AutomationStatus {
+  running
+  completed
+  failed
+  cancelled
+}
+
+enum FollowUpStatus {
+  pendente
+  respondeu
+  nao_respondeu
+  reagendado
+}
+
+model User {
+  id          String   @id @default(uuid())
+  nome        String
+  email       String   @unique
+  whatsapp    String
+  senha_hash  String
+  role        Role     @default(corretor)
+  ativo       Boolean  @default(true)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  messages    Message[]
+  automations Automation[]
+  followUps   FollowUp[]
+
+  @@map("users")
+}
+
+model Owner {
+  id          String   @id @default(uuid())
+  nome        String
+  telefone    String
+  cpf         String?  @unique
+  email       String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  properties  Property[]
+  messages    Message[]
+  followUps   FollowUp[]
+
+  @@map("owners")
+}
+
+model Property {
+  id                 String   @id @default(uuid())
+  vista_id           String   @unique
+  endereco_completo  String
+  rua_condominio     String?
+  quadra             String?
+  lote               String?
+  dias_desatualizado Int?
+  status             String?  // 'desatualizado', 'atualizado', 'pendente'
+  owner_id           String?
+  owner              Owner?   @relation(fields: [owner_id], references: [id])
+  ultima_atualizacao DateTime?
+  extraido_em        DateTime?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  @@map("properties")
+}
+
+model Message {
+  id              String        @id @default(uuid())
+  owner_id        String?
+  owner           Owner?        @relation(fields: [owner_id], references: [id])
+  corretor_id     String?
+  corretor        User?         @relation(fields: [corretor_id], references: [id])
+  automation_id   String?
+  automation      Automation?   @relation(fields: [automation_id], references: [id])
+  telefone_destino String?
+  mensagem        String
+  status          MessageStatus @default(pending)
+  waha_message_id String?
+  erro            String?
+  enviado_em      DateTime?
+  tentativas      Int           @default(0)
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+
+  followUp        FollowUp?
+
+  @@map("messages")
+}
+
+model Automation {
+  id                 String           @id @default(uuid())
+  corretor_id        String?
+  corretor           User?            @relation(fields: [corretor_id], references: [id])
+  tipo               AutomationType
+  status             AutomationStatus @default(running)
+  total_imoveis      Int?
+  total_proprietarios Int?
+  mensagens_enviadas Int?
+  mensagens_falhadas Int?
+  inicio             DateTime?
+  fim                DateTime?
+  erro               String?
+  logs               String?          // JSON string or use Json type if preferred
+  created_at         DateTime         @default(now())
+
+  messages           Message[]
+
+  @@map("automations")
+}
+
+model FollowUp {
+  id             String         @id @default(uuid())
+  owner_id       String?
+  owner          Owner?         @relation(fields: [owner_id], references: [id])
+  corretor_id    String?
+  corretor       User?          @relation(fields: [corretor_id], references: [id])
+  message_id     String?        @unique
+  message        Message?       @relation(fields: [message_id], references: [id])
+  status         FollowUpStatus @default(pendente)
+  data_envio     DateTime?
+  data_follow_up DateTime?
+  observacoes    String?
+  concluido      Boolean        @default(false)
+  created_at     DateTime       @default(now())
+  updated_at     DateTime       @updatedAt
+
+  @@map("follow_ups")
+}
+
+model Setting {
+  id          String   @id @default(uuid())
+  chave       String   @unique
+  valor       String?
+  descricao   String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@map("settings")
+}
